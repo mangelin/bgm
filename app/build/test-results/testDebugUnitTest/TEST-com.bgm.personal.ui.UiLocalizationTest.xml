@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.bgm.personal.ui.UiLocalizationTest" tests="2" skipped="0" failures="0" errors="0" timestamp="2026-12-23T11:05:21.653Z" hostname="Angelinos-MacBook-Pro.local" time="0.002">
+  <properties/>
+  <testcase name="italianUsesDictionaryAndFormatsDynamicLabels" classname="com.bgm.personal.ui.UiLocalizationTest" time="0.002"/>
+  <testcase name="englishLeavesTextUnchanged" classname="com.bgm.personal.ui.UiLocalizationTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

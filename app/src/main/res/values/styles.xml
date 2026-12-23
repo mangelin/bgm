@@ -1,0 +1,3 @@
+<resources>
+    <style name="Theme.Bgm" parent="android:style/Theme.Material.Light.NoActionBar" />
+</resources>

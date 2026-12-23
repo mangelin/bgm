@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.bgm.personal.data.EncryptedBackupTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-23T11:05:21.392Z" hostname="Angelinos-MacBook-Pro.local" time="0.233">
+  <properties/>
+  <testcase name="shortPasswordIsRejected" classname="com.bgm.personal.data.EncryptedBackupTest" time="0.001"/>
+  <testcase name="wrongPasswordIsRejected" classname="com.bgm.personal.data.EncryptedBackupTest" time="0.15"/>
+  <testcase name="encryptAndDecryptRoundTrip" classname="com.bgm.personal.data.EncryptedBackupTest" time="0.082"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

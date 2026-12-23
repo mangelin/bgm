@@ -1,0 +1,8 @@
+com.bgm.personal.app-pngs-0 /Users/matteo/Projects/Personal/bgm/android/app/build/generated/res/pngs/release
+com.bgm.personal.app-updated_navigation_xml-1 /Users/matteo/Projects/Personal/bgm/android/app/build/generated/updated_navigation_xml/release
+com.bgm.personal.app-packageReleaseResources-2 /Users/matteo/Projects/Personal/bgm/android/app/build/intermediates/incremental/release/packageReleaseResources/merged.dir
+com.bgm.personal.app-packageReleaseResources-3 /Users/matteo/Projects/Personal/bgm/android/app/build/intermediates/incremental/release/packageReleaseResources/stripped.dir
+com.bgm.personal.app-release-4 /Users/matteo/Projects/Personal/bgm/android/app/build/intermediates/merged_res/release/mergeReleaseResources
+com.bgm.personal.app-main-5 /Users/matteo/Projects/Personal/bgm/android/app/src/main/res
+com.bgm.personal.app-release-6 /Users/matteo/Projects/Personal/bgm/android/app/src/release/res
+gradleHome-0 /Users/matteo/.gradle
