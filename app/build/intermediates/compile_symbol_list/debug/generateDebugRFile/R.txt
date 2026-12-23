@@ -1,1 +1,0 @@
-int style Theme_Bgm 0x0

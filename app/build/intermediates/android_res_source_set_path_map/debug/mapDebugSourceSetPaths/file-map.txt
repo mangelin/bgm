@@ -1,8 +1,0 @@
-com.bgm.personal.app-pngs-0 /Users/matteo/Projects/Personal/bgm/android/app/build/generated/res/pngs/debug
-com.bgm.personal.app-updated_navigation_xml-1 /Users/matteo/Projects/Personal/bgm/android/app/build/generated/updated_navigation_xml/debug
-com.bgm.personal.app-packageDebugResources-2 /Users/matteo/Projects/Personal/bgm/android/app/build/intermediates/incremental/debug/packageDebugResources/merged.dir
-com.bgm.personal.app-packageDebugResources-3 /Users/matteo/Projects/Personal/bgm/android/app/build/intermediates/incremental/debug/packageDebugResources/stripped.dir
-com.bgm.personal.app-debug-4 /Users/matteo/Projects/Personal/bgm/android/app/build/intermediates/merged_res/debug/mergeDebugResources
-com.bgm.personal.app-debug-5 /Users/matteo/Projects/Personal/bgm/android/app/src/debug/res
-com.bgm.personal.app-main-6 /Users/matteo/Projects/Personal/bgm/android/app/src/main/res
-gradleHome-0 /Users/matteo/.gradle

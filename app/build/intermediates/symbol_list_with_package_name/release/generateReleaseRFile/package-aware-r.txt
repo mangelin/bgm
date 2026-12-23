@@ -1,2 +1,0 @@
-com.bgm.personal
-style Theme_Bgm

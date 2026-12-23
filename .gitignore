@@ -1,1 +1,9 @@
 .qodo
+.gradle
+*.jks
+*.keystore
+keystore.properties
+local.properties
+*.apk
+build/
+app/release/
