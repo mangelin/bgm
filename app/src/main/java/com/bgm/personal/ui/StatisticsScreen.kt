@@ -31,9 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -47,6 +46,7 @@ import com.bgm.personal.data.MatchWithDetails
 fun StatisticsScreen(database: BgmDatabase, modifier: Modifier = Modifier) {
     val dao = remember(database) { database.homeDao() }
     val players by dao.observePlayers().collectAsState(emptyList())
+    val playerSpaces by dao.observePlayerGameSpaces().collectAsState(emptyList())
     val matches by dao.observeMatches().collectAsState(emptyList())
     val boardgames by dao.observeBoardgames().collectAsState(emptyList())
     val gameSpaces by dao.observeGameSpaces().collectAsState(emptyList())
@@ -61,12 +61,14 @@ fun StatisticsScreen(database: BgmDatabase, modifier: Modifier = Modifier) {
     val gameSpaceId = gameSpaces.firstOrNull { it.id == selectedGameSpaceId }?.id
         ?: gameSpaces.firstOrNull { it.isDefault }?.id
         ?: gameSpaces.firstOrNull()?.id
+    val scopedPlayerIds = playerIdsForGameSpace(gameSpaceId, playerSpaces)
+    val scopedPlayers = players.filter { it.id in scopedPlayerIds }
     val scopedMatches = matches.filter {
         it.match.status == "CLOSED" && it.gameSpace.id == gameSpaceId
     }
     val outcomesByMatch = outcomes.groupBy { it.matchId }
-    val playerPoints = scorePlayers(players.map { it.id }, scopedMatches, outcomesByMatch)
-    val rankedPlayers = players.sortedWith(
+    val playerPoints = scorePlayers(scopedPlayers.map { it.id }, scopedMatches, outcomesByMatch)
+    val rankedPlayers = scopedPlayers.sortedWith(
         compareByDescending<com.bgm.personal.data.PlayerEntity> { playerPoints[it.id] ?: 0 }
             .thenBy { it.nickname.ifBlank { it.name } },
     )
@@ -74,7 +76,7 @@ fun StatisticsScreen(database: BgmDatabase, modifier: Modifier = Modifier) {
         playerPoints
     } else {
         scorePlayers(
-            players.map { it.id },
+            scopedPlayers.map { it.id },
             scopedMatches.filter { it.boardgame.id.toString() == selectedGameId },
             outcomesByMatch,
         )
@@ -151,12 +153,12 @@ fun StatisticsScreen(database: BgmDatabase, modifier: Modifier = Modifier) {
             onSelected = { selectedGameId = it },
         )
         val maxPoints = selectedGamePoints.values.maxOrNull()?.coerceAtLeast(1) ?: 1
-        if (players.isEmpty()) {
+        if (scopedPlayers.isEmpty()) {
             Text("No players to chart.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
             Card {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    players.forEach { player ->
+                    scopedPlayers.forEach { player ->
                         ScoreBar(
                             label = player.nickname.ifBlank { player.name },
                             points = selectedGamePoints[player.id] ?: 0,
@@ -212,7 +214,7 @@ fun StatisticsScreen(database: BgmDatabase, modifier: Modifier = Modifier) {
         if (cumulativeRows.isEmpty()) {
             Text("No match results yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            PointsOverTimeChart(players, cumulativeRows)
+            PointsOverTimeChart(scopedPlayers, cumulativeRows)
         }
     }
 }
@@ -284,25 +286,73 @@ private fun PointsOverTimeChart(
                     }
                 }
 
-                players.forEach { player ->
-                    val path = Path().apply { moveTo(left, plotBottom) }
-                    rows.forEachIndexed { index, (_, values) ->
-                        val x = left + plotWidth * (index + 1) / rows.size
-                        val score = values[player.id] ?: 0
-                        val y = plotBottom - plotHeight * score / maxPoints
-                        path.lineTo(x, y)
+                val strokeWidth = 2.5.dp.toPx()
+                val dashLength = 8.dp.toPx()
+                val pointRadius = 3.dp.toPx()
+
+                rows.forEachIndexed { index, (_, values) ->
+                    val startX = if (index == 0) left else left + plotWidth * index / rows.size
+                    val endX = left + plotWidth * (index + 1) / rows.size
+                    val prevValues = if (index == 0) emptyMap() else rows[index - 1].second
+
+                    val segmentGroups = players.groupBy { player ->
+                        (prevValues[player.id] ?: 0) to (values[player.id] ?: 0)
                     }
-                    val color = parsePlayerColor(player.color)
-                    drawPath(
-                        path = path,
-                        color = color,
-                        style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
-                    )
-                    rows.forEachIndexed { index, (_, values) ->
-                        val x = left + plotWidth * (index + 1) / rows.size
-                        val score = values[player.id] ?: 0
+                    segmentGroups.forEach { (scores, group) ->
+                        val startY = plotBottom - plotHeight * scores.first / maxPoints
+                        val endY = plotBottom - plotHeight * scores.second / maxPoints
+                        val start = Offset(startX, startY)
+                        val end = Offset(endX, endY)
+                        if (group.size == 1) {
+                            drawLine(
+                                color = parsePlayerColor(group.first().color),
+                                start = start,
+                                end = end,
+                                strokeWidth = strokeWidth,
+                                cap = StrokeCap.Round,
+                            )
+                        } else {
+                            val count = group.size
+                            val intervals = floatArrayOf(dashLength, dashLength * (count - 1))
+                            group.forEachIndexed { playerIndex, player ->
+                                val phase = ((count - playerIndex) % count) * dashLength
+                                drawLine(
+                                    color = parsePlayerColor(player.color),
+                                    start = start,
+                                    end = end,
+                                    strokeWidth = strokeWidth,
+                                    cap = StrokeCap.Butt,
+                                    pathEffect = PathEffect.dashPathEffect(intervals, phase),
+                                )
+                            }
+                        }
+                    }
+
+                    val pointGroups = players.groupBy { player -> values[player.id] ?: 0 }
+                    pointGroups.forEach { (score, group) ->
                         val y = plotBottom - plotHeight * score / maxPoints
-                        drawCircle(color = color, radius = 3.dp.toPx(), center = Offset(x, y))
+                        val center = Offset(endX, y)
+                        if (group.size == 1) {
+                            drawCircle(
+                                color = parsePlayerColor(group.first().color),
+                                radius = pointRadius,
+                                center = center,
+                            )
+                        } else {
+                            val sweep = 360f / group.size
+                            val topLeft = Offset(center.x - pointRadius, center.y - pointRadius)
+                            val arcSize = androidx.compose.ui.geometry.Size(pointRadius * 2, pointRadius * 2)
+                            group.forEachIndexed { playerIndex, player ->
+                                drawArc(
+                                    color = parsePlayerColor(player.color),
+                                    startAngle = playerIndex * sweep - 90f,
+                                    sweepAngle = sweep,
+                                    useCenter = true,
+                                    topLeft = topLeft,
+                                    size = arcSize,
+                                )
+                            }
+                        }
                     }
                 }
             }
