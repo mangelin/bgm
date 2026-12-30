@@ -185,7 +185,8 @@ fun BgmApp(database: BgmDatabase) {
     ) {
         Surface(Modifier.fillMaxSize()) {
             CompositionLocalProvider(
-                LocalUiTranslations provides uiTranslations,
+                LocalUiLanguage provides appLanguage,
+        LocalUiTranslations provides uiTranslations,
                 LocalConfiguration provides localizedConfiguration,
             ) {
                 ModalNavigationDrawer(

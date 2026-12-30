@@ -7,6 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -226,7 +228,8 @@ internal fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Language", style = MaterialTheme.typography.titleLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        @OptIn(ExperimentalLayoutApi::class)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = selectedLanguage == ITALIAN_LANGUAGE,
                 onClick = {
@@ -242,6 +245,22 @@ internal fun SettingsScreen(
                     updateSettings { it.copy(language = ENGLISH_LANGUAGE) }
                 },
                 label = { Text("English") },
+            )
+            FilterChip(
+                selected = selectedLanguage == GERMAN_LANGUAGE,
+                onClick = {
+                    selectedLanguage = GERMAN_LANGUAGE
+                    updateSettings { it.copy(language = GERMAN_LANGUAGE) }
+                },
+                label = { Text("Deutsch") },
+            )
+            FilterChip(
+                selected = selectedLanguage == FRENCH_LANGUAGE,
+                onClick = {
+                    selectedLanguage = FRENCH_LANGUAGE
+                    updateSettings { it.copy(language = FRENCH_LANGUAGE) }
+                },
+                label = { Text("Français") },
             )
         }
         Text("Theme", style = MaterialTheme.typography.titleLarge)
