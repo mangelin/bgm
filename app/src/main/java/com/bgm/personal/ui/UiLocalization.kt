@@ -104,6 +104,12 @@ private val androidItalianTranslations = mapOf(
     "No matches at this location." to "Nessuna partita in questo luogo.",
     "Filters" to "Filtri",
     "Podium" to "Podio",
+    "Match points" to "Punti partita",
+    "Configure points awarded for single winner and podium matches." to "Configura i punti assegnati per le partite a vincitore singolo e a podio.",
+    "Single winner points" to "Punti vincitore singolo",
+    "1st place" to "1° posto",
+    "2nd place" to "2° posto",
+    "3rd place" to "3° posto",
     "No description" to "Nessuna descrizione",
     "Unable to delete player" to "Impossibile eliminare il giocatore",
     "This player cannot be deleted because they are part of a match." to "Il giocatore non può essere eliminato perché partecipa a una partita.",
@@ -217,6 +223,13 @@ internal fun translateUiText(text: String, translations: Map<String, String>): S
     Regex("""^Choose from (\d+) to (\d+) days\.$""").matchEntire(text)?.let {
         return "Scegli da ${it.groupValues[1]} a ${it.groupValues[2]} giorni."
     }
+    Regex("""^Choose from (\d+) to (\d+) points\.$""").matchEntire(text)?.let {
+        return "Scegli da ${it.groupValues[1]} a ${it.groupValues[2]} punti."
+    }
+    Regex("""^Winner: (\d+) pts · Podium: (\d+) for gold, (\d+) for silver, (\d+) for bronze$""")
+        .matchEntire(text)?.let {
+            return "Vincitore: ${it.groupValues[1]} punti · Podio: ${it.groupValues[2]} per l’oro, ${it.groupValues[3]} per l’argento, ${it.groupValues[4]} per il bronzo"
+        }
     Regex("""^Page (\d+) of (\d+)$""").matchEntire(text)?.let {
         return "Pagina ${it.groupValues[1]} di ${it.groupValues[2]}"
     }
