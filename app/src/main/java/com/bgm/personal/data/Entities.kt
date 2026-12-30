@@ -78,6 +78,7 @@ data class MatchEntity(
     val status: String = "SCHEDULED",
     val startedAt: String? = null,
     val endedAt: String? = null,
+    @ColumnInfo(defaultValue = "0") val isTeamMatch: Boolean = false,
 )
 
 @Entity(primaryKeys = ["matchId", "playerId"], foreignKeys = [
@@ -85,6 +86,29 @@ data class MatchEntity(
     ForeignKey(entity = PlayerEntity::class, parentColumns = ["id"], childColumns = ["playerId"], onDelete = ForeignKey.RESTRICT),
 ])
 data class MatchPlayerCrossRef(val matchId: Long, val playerId: Long)
+
+@Entity(
+    tableName = "match_teams",
+    indices = [Index("matchId")],
+    foreignKeys = [
+        ForeignKey(entity = MatchEntity::class, parentColumns = ["id"], childColumns = ["matchId"], onDelete = ForeignKey.CASCADE),
+    ],
+)
+data class MatchTeamEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val matchId: Long,
+    val name: String,
+)
+
+@Entity(
+    primaryKeys = ["teamId", "playerId"],
+    indices = [Index("playerId")],
+    foreignKeys = [
+        ForeignKey(entity = MatchTeamEntity::class, parentColumns = ["id"], childColumns = ["teamId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = PlayerEntity::class, parentColumns = ["id"], childColumns = ["playerId"], onDelete = ForeignKey.RESTRICT),
+    ],
+)
+data class MatchTeamPlayerCrossRef(val teamId: Long, val playerId: Long)
 
 @Entity(tableName = "results", foreignKeys = [ForeignKey(entity = MatchEntity::class, parentColumns = ["id"], childColumns = ["matchId"], onDelete = ForeignKey.CASCADE)])
 data class ResultEntity(
@@ -96,7 +120,7 @@ data class ResultEntity(
 @Entity(tableName = "result_placements", primaryKeys = ["matchId", "playerId"], foreignKeys = [
     ForeignKey(entity = ResultEntity::class, parentColumns = ["matchId"], childColumns = ["matchId"], onDelete = ForeignKey.CASCADE),
     ForeignKey(entity = PlayerEntity::class, parentColumns = ["id"], childColumns = ["playerId"], onDelete = ForeignKey.RESTRICT),
-], indices = [Index("playerId"), Index(value = ["matchId", "place"], unique = true)])
+], indices = [Index("playerId"), Index(value = ["matchId", "place"])])
 data class ResultPlacementEntity(val matchId: Long, val playerId: Long, val place: Int)
 
 @Entity(tableName = "app_settings")

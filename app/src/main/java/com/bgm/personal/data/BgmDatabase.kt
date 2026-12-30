@@ -48,6 +48,15 @@ interface HomeDao {
     suspend fun insertMatchPlayers(items: List<MatchPlayerCrossRef>)
     @Query("DELETE FROM MatchPlayerCrossRef WHERE matchId = :matchId")
     suspend fun clearMatchPlayers(matchId: Long)
+    @Transaction
+    @Query("SELECT * FROM match_teams ORDER BY id ASC")
+    fun observeMatchTeams(): Flow<List<MatchTeamWithPlayers>>
+    @androidx.room.Insert
+    suspend fun insertMatchTeam(team: MatchTeamEntity): Long
+    @androidx.room.Insert
+    suspend fun insertMatchTeamPlayers(items: List<MatchTeamPlayerCrossRef>)
+    @Query("DELETE FROM match_teams WHERE matchId = :matchId")
+    suspend fun clearMatchTeams(matchId: Long)
     @androidx.room.Insert
     suspend fun insertResult(result: ResultEntity)
     @androidx.room.Insert
@@ -110,6 +119,7 @@ interface HomeDao {
         CategoryEntity::class, BoardgameEntity::class, BoardgameCategoryCrossRef::class,
         GameSpaceEntity::class, PlayerEntity::class, PlayerGameSpaceCrossRef::class,
         LocationEntity::class, MatchEntity::class, MatchPlayerCrossRef::class,
+        MatchTeamEntity::class, MatchTeamPlayerCrossRef::class,
         ResultEntity::class, ResultPlacementEntity::class, AppSettingsEntity::class,
     ],
     version = BgmDatabase.DATABASE_VERSION,
@@ -119,7 +129,7 @@ abstract class BgmDatabase : RoomDatabase() {
     abstract fun homeDao(): HomeDao
 
     companion object {
-        const val DATABASE_VERSION = 6
+        const val DATABASE_VERSION = 7
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -155,10 +165,41 @@ abstract class BgmDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE matches ADD COLUMN isTeamMatch INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `match_teams` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `matchId` INTEGER NOT NULL,
+                        `name` TEXT NOT NULL,
+                        FOREIGN KEY(`matchId`) REFERENCES `matches`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_match_teams_matchId` ON `match_teams` (`matchId`)")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `MatchTeamPlayerCrossRef` (
+                        `teamId` INTEGER NOT NULL,
+                        `playerId` INTEGER NOT NULL,
+                        PRIMARY KEY(`teamId`, `playerId`),
+                        FOREIGN KEY(`teamId`) REFERENCES `match_teams`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                        FOREIGN KEY(`playerId`) REFERENCES `players`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_MatchTeamPlayerCrossRef_playerId` ON `MatchTeamPlayerCrossRef` (`playerId`)")
+                db.execSQL("DROP INDEX IF EXISTS `index_result_placements_matchId_place`")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_result_placements_matchId_place` ON `result_placements` (`matchId`, `place`)")
+            }
+        }
+
         @Volatile private var instance: BgmDatabase? = null
         fun getInstance(context: Context): BgmDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context, BgmDatabase::class.java, "bgm.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build().also { instance = it }
         }
     }

@@ -122,6 +122,13 @@ private val androidItalianTranslations = mapOf(
     "1st place" to "1° posto",
     "2nd place" to "2° posto",
     "3rd place" to "3° posto",
+    "Match mode" to "Modalità partita",
+    "Single player" to "Giocatore singolo",
+    "Teams" to "Squadre",
+    "Add team" to "Aggiungi squadra",
+    "Remove" to "Rimuovi",
+    "Winning team" to "Squadra vincitrice",
+    "Define at least 2 teams with at least 1 player each." to "Definisci almeno 2 squadre con almeno 1 giocatore ciascuna.",
     "No description" to "Nessuna descrizione",
     "Unable to delete player" to "Impossibile eliminare il giocatore",
     "This player cannot be deleted because they are part of a match." to "Il giocatore non può essere eliminato perché partecipa a una partita.",
@@ -271,6 +278,9 @@ private fun translateDynamicItalian(text: String): String {
     Regex("""^Players: (.*)$""").matchEntire(text)?.let {
         return "Giocatori: ${it.groupValues[1]}"
     }
+    Regex("""^Teams: (.*)$""").matchEntire(text)?.let {
+        return "Squadre: ${it.groupValues[1]}"
+    }
     return text
 }
 
@@ -321,6 +331,9 @@ private fun translateDynamicGerman(text: String): String {
     Regex("""^Players: (.*)$""").matchEntire(text)?.let {
         return "Spieler: ${it.groupValues[1]}"
     }
+    Regex("""^Teams: (.*)$""").matchEntire(text)?.let {
+        return "Teams: ${it.groupValues[1]}"
+    }
     return text
 }
 
@@ -370,6 +383,9 @@ private fun translateDynamicFrench(text: String): String {
     }
     Regex("""^Players: (.*)$""").matchEntire(text)?.let {
         return "Joueurs : ${it.groupValues[1]}"
+    }
+    Regex("""^Teams: (.*)$""").matchEntire(text)?.let {
+        return "Équipes : ${it.groupValues[1]}"
     }
     return text
 }

@@ -33,3 +33,17 @@ data class MatchOutcomeSummary(
     @ColumnInfo(name = "playerName") val name: String,
     @ColumnInfo(name = "playerNickname") val nickname: String,
 )
+
+data class MatchTeamWithPlayers(
+    @Embedded val team: MatchTeamEntity,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "id",
+        associateBy = Junction(
+            value = MatchTeamPlayerCrossRef::class,
+            parentColumn = "teamId",
+            entityColumn = "playerId",
+        ),
+    )
+    val players: List<PlayerEntity>,
+)

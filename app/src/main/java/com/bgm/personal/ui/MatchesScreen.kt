@@ -55,6 +55,9 @@ import com.bgm.personal.data.LocationEntity
 import com.bgm.personal.data.MatchEntity
 import com.bgm.personal.data.MatchOutcomeSummary
 import com.bgm.personal.data.MatchPlayerCrossRef
+import com.bgm.personal.data.MatchTeamEntity
+import com.bgm.personal.data.MatchTeamPlayerCrossRef
+import com.bgm.personal.data.MatchTeamWithPlayers
 import com.bgm.personal.data.MatchWithDetails
 import com.bgm.personal.data.PlayerEntity
 import com.bgm.personal.data.PlayerGameSpaceCrossRef
@@ -79,6 +82,7 @@ fun MatchesScreen(
     val players by dao.observePlayers().collectAsState(emptyList())
     val playerSpaces by dao.observePlayerGameSpaces().collectAsState(emptyList())
     val outcomes by dao.observeMatchOutcomes().collectAsState(emptyList())
+    val matchTeams by dao.observeMatchTeams().collectAsState(emptyList())
     val scope = rememberCoroutineScope()
     var filters by remember { mutableStateOf(MatchFilters()) }
     var filtersExpanded by remember { mutableStateOf(false) }
@@ -109,6 +113,7 @@ fun MatchesScreen(
     val pageCount = maxOf(1, (filtered.size + pageSize - 1) / pageSize)
     val visible = filtered.drop((page - 1) * pageSize).take(pageSize)
     val outcomesByMatch = outcomes.groupBy { it.matchId }
+    val teamsByMatch = matchTeams.groupBy { it.team.matchId }
 
     Box(modifier.fillMaxSize()) {
         LazyColumn(
@@ -176,6 +181,7 @@ fun MatchesScreen(
                     MatchCard(
                         match = match,
                         outcomes = outcomesByMatch[match.match.id].orEmpty(),
+                        teams = teamsByMatch[match.match.id].orEmpty(),
                         onEdit = { editing = match },
                         onStart = {
                             scope.launch {
@@ -229,11 +235,12 @@ fun MatchesScreen(
             gameSpaces = gameSpaces,
             players = players,
             playerSpaces = playerSpaces,
+            existingTeams = emptyList(),
             onDismiss = {
                 creating = false
                 requestedBoardgameId = null
             },
-            onSave = { boardgameId, locationId, gameSpaceId, date, participantIds, comment ->
+            onSave = { boardgameId, locationId, gameSpaceId, date, participantIds, comment, isTeamMatch, teams ->
                 scope.launch {
                     database.withTransaction {
                         val matchId = dao.insertMatch(
@@ -243,11 +250,22 @@ fun MatchesScreen(
                                 gameSpaceId = gameSpaceId,
                                 date = date,
                                 comment = comment,
+                                isTeamMatch = isTeamMatch,
                             ),
                         )
                         dao.insertMatchPlayers(
                             participantIds.map { MatchPlayerCrossRef(matchId, it) },
                         )
+                        if (isTeamMatch) {
+                            normalizeTeamDrafts(teams).forEach { draft ->
+                                val teamId = dao.insertMatchTeam(
+                                    MatchTeamEntity(matchId = matchId, name = draft.name),
+                                )
+                                dao.insertMatchTeamPlayers(
+                                    draft.playerIds.map { MatchTeamPlayerCrossRef(teamId, it) },
+                                )
+                            }
+                        }
                     }
                     creating = false
                     requestedBoardgameId = null
@@ -264,8 +282,9 @@ fun MatchesScreen(
             gameSpaces = gameSpaces,
             players = players,
             playerSpaces = playerSpaces,
+            existingTeams = teamsByMatch[match.match.id].orEmpty(),
             onDismiss = { editing = null },
-            onSave = { boardgameId, locationId, gameSpaceId, date, participantIds, comment ->
+            onSave = { boardgameId, locationId, gameSpaceId, date, participantIds, comment, isTeamMatch, teams ->
                 scope.launch {
                     database.withTransaction {
                         dao.updateMatch(
@@ -275,12 +294,24 @@ fun MatchesScreen(
                                 gameSpaceId = gameSpaceId,
                                 date = date,
                                 comment = comment,
+                                isTeamMatch = isTeamMatch,
                             ),
                         )
                         dao.clearMatchPlayers(match.match.id)
                         dao.insertMatchPlayers(
                             participantIds.map { MatchPlayerCrossRef(match.match.id, it) },
                         )
+                        dao.clearMatchTeams(match.match.id)
+                        if (isTeamMatch) {
+                            normalizeTeamDrafts(teams).forEach { draft ->
+                                val teamId = dao.insertMatchTeam(
+                                    MatchTeamEntity(matchId = match.match.id, name = draft.name),
+                                )
+                                dao.insertMatchTeamPlayers(
+                                    draft.playerIds.map { MatchTeamPlayerCrossRef(teamId, it) },
+                                )
+                            }
+                        }
                     }
                     editing = null
                 }
@@ -291,6 +322,8 @@ fun MatchesScreen(
     closing?.let { match ->
         MatchResultEditor(
             participants = match.players,
+            isTeamMatch = match.match.isTeamMatch,
+            teams = teamsByMatch[match.match.id].orEmpty(),
             onDismiss = { closing = null },
             onSave = { kind, placeByPlayer ->
                 scope.launch {
@@ -439,6 +472,7 @@ private fun MatchFilterDropdown(
 private fun MatchCard(
     match: MatchWithDetails,
     outcomes: List<MatchOutcomeSummary>,
+    teams: List<MatchTeamWithPlayers>,
     onEdit: () -> Unit,
     onStart: () -> Unit,
     onSetResult: () -> Unit,
@@ -494,12 +528,25 @@ private fun MatchCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Text(
-                        "Players: $playerNames",
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (match.match.isTeamMatch && teams.isNotEmpty()) {
+                        val teamSummary = teams.joinToString(" · ") { twp ->
+                            val members = twp.players.joinToString { p -> p.nickname.ifBlank { p.name } }
+                            "${twp.team.name}: $members"
+                        }
+                        Text(
+                            "Teams: $teamSummary",
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    } else {
+                        Text(
+                            "Players: $playerNames",
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     if (match.match.comment.isNotBlank()) {
                         Text(
                             match.match.comment,
@@ -511,8 +558,13 @@ private fun MatchCard(
                     }
                 }
                 if (match.match.status == "CLOSED") {
-                    val podium = podiumPlacements(outcomes)
-                    val winner = winnerName(outcomes)
+                    val displayOutcomes = if (match.match.isTeamMatch && teams.isNotEmpty()) {
+                        teamOutcomesFromPlayerOutcomes(teams, outcomes)
+                    } else {
+                        outcomes
+                    }
+                    val podium = podiumPlacements(displayOutcomes)
+                    val winner = winnerName(displayOutcomes)
                     when {
                         podium.isNotEmpty() -> HomePodium(podium)
                         winner != null -> HomeWinner(winner)
@@ -545,8 +597,9 @@ private fun MatchEditor(
     gameSpaces: List<GameSpaceEntity>,
     players: List<PlayerEntity>,
     playerSpaces: List<PlayerGameSpaceCrossRef>,
+    existingTeams: List<MatchTeamWithPlayers>,
     onDismiss: () -> Unit,
-    onSave: (Long, Long, Long, String, Set<Long>, String) -> Unit,
+    onSave: (Long, Long, Long, String, Set<Long>, String, Boolean, List<TeamDraft>) -> Unit,
 ) {
     val initialSpace = match?.match?.gameSpaceId ?: gameSpaces.firstOrNull { it.isDefault }?.id
     var boardgameId by remember(match?.match?.id, boardgames, initialBoardgameId) {
@@ -562,14 +615,39 @@ private fun MatchEditor(
     var gameSpaceId by remember(match?.match?.id, initialSpace) { mutableStateOf(initialSpace) }
     var date by remember(match?.match?.id) { mutableStateOf(match?.match?.date ?: LocalDate.now().toString()) }
     var comment by remember(match?.match?.id) { mutableStateOf(match?.match?.comment.orEmpty()) }
+    var isTeamMatch by remember(match?.match?.id) { mutableStateOf(match?.match?.isTeamMatch ?: false) }
     var participantIds by remember(match?.match?.id, players) {
         mutableStateOf(match?.players?.map { it.id }?.toSet().orEmpty())
+    }
+    var teamDrafts by remember(match?.match?.id, existingTeams) {
+        mutableStateOf(
+            if (existingTeams.isNotEmpty()) {
+                existingTeams.mapIndexed { index, twp ->
+                    TeamDraft(
+                        localId = index + 1,
+                        name = twp.team.name,
+                        playerIds = twp.players.map { it.id }.toSet(),
+                    )
+                }
+            } else {
+                listOf(
+                    TeamDraft(localId = 1, name = defaultTeamName(0)),
+                    TeamDraft(localId = 2, name = defaultTeamName(1)),
+                )
+            },
+        )
+    }
+    var nextTeamLocalId by remember(match?.match?.id, existingTeams) {
+        mutableStateOf(maxOf(2, existingTeams.size) + 1)
     }
     val eligiblePlayerIds = playerIdsForGameSpace(gameSpaceId, playerSpaces)
     val eligiblePlayers = players.filter { it.id in eligiblePlayerIds }
     val dateIsValid = runCatching { LocalDate.parse(date) }.isSuccess
+    val teamsValid = !isTeamMatch || areTeamsValid(
+        teamDrafts.map { it.copy(playerIds = it.playerIds.intersect(eligiblePlayerIds)) },
+    )
     val canSave = boardgameId != null && locationId != null &&
-        gameSpaceId != null && dateIsValid && eligiblePlayers.isNotEmpty()
+        gameSpaceId != null && dateIsValid && eligiblePlayers.isNotEmpty() && teamsValid
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -605,8 +683,12 @@ private fun MatchEditor(
                     selectedId = gameSpaceId,
                     options = gameSpaces.map { it.id to it.name },
                     onSelected = {
+                        val validIds = playerIdsForGameSpace(it, playerSpaces)
                         gameSpaceId = it
-                        participantIds = participantIds.intersect(playerIdsForGameSpace(it, playerSpaces))
+                        participantIds = participantIds.intersect(validIds)
+                        teamDrafts = teamDrafts.map { draft ->
+                            draft.copy(playerIds = draft.playerIds.intersect(validIds))
+                        }
                     },
                 )
                 DatePickerField(
@@ -614,14 +696,27 @@ private fun MatchEditor(
                     onValueChange = { date = it },
                     label = "Date",
                 )
-                Text("Players", style = MaterialTheme.typography.titleSmall)
+                Text("Match mode", style = MaterialTheme.typography.titleSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = !isTeamMatch,
+                        onClick = { isTeamMatch = false },
+                        label = { Text("Single player") },
+                    )
+                    FilterChip(
+                        selected = isTeamMatch,
+                        onClick = { isTeamMatch = true },
+                        label = { Text("Teams") },
+                    )
+                }
                 if (eligiblePlayers.isEmpty()) {
                     Text(
                         if (gameSpaceId == null) "Choose a GameSpace with players."
                         else "No players belong to this GameSpace yet.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                } else {
+                } else if (!isTeamMatch) {
+                    Text("Players", style = MaterialTheme.typography.titleSmall)
                     eligiblePlayers.forEach { player ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
@@ -632,6 +727,82 @@ private fun MatchEditor(
                             )
                             Text(player.nickname.ifBlank { "${player.name} ${player.surname}".trim() })
                         }
+                    }
+                } else {
+                    Text("Teams", style = MaterialTheme.typography.titleSmall)
+                    teamDrafts.forEachIndexed { index, draft ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ),
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    OutlinedTextField(
+                                        value = draft.name,
+                                        onValueChange = { updatedName ->
+                                            teamDrafts = teamDrafts.map {
+                                                if (it.localId == draft.localId) it.copy(name = updatedName) else it
+                                            }
+                                        },
+                                        label = { Text(defaultTeamName(index)) },
+                                        singleLine = true,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (teamDrafts.size > 2) {
+                                        TextButton(
+                                            onClick = {
+                                                teamDrafts = teamDrafts.filterNot { it.localId == draft.localId }
+                                            },
+                                        ) { Text("Remove") }
+                                    }
+                                }
+                                eligiblePlayers.forEach { player ->
+                                    val otherTeamName = teamDrafts
+                                        .firstOrNull { it.localId != draft.localId && player.id in it.playerIds }
+                                        ?.name
+                                    val playerLabel = player.nickname.ifBlank { "${player.name} ${player.surname}".trim() }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(
+                                            checked = player.id in draft.playerIds,
+                                            onCheckedChange = {
+                                                teamDrafts = togglePlayerInTeam(teamDrafts, draft.localId, player.id)
+                                            },
+                                        )
+                                        Text(
+                                            if (otherTeamName != null) "$playerLabel ($otherTeamName)" else playerLabel,
+                                            color = if (otherTeamName != null) {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    TextButton(
+                        onClick = {
+                            val newName = defaultTeamName(teamDrafts.size)
+                            teamDrafts = teamDrafts + TeamDraft(localId = nextTeamLocalId, name = newName)
+                            nextTeamLocalId++
+                        },
+                    ) { Text("Add team") }
+                    if (!teamsValid) {
+                        Text(
+                            "Define at least 2 teams with at least 1 player each.",
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                     }
                 }
                 OutlinedTextField(
@@ -649,13 +820,24 @@ private fun MatchEditor(
                     TextButton(
                         enabled = canSave,
                         onClick = {
+                            val validIds = eligiblePlayers.map { it.id }.toSet()
+                            val sanitizedTeams = teamDrafts.map {
+                                it.copy(playerIds = it.playerIds.intersect(validIds))
+                            }
+                            val savedParticipants = if (isTeamMatch) {
+                                sanitizedTeams.flatMap { it.playerIds }.toSet()
+                            } else {
+                                participantIds.intersect(validIds)
+                            }
                             onSave(
                                 boardgameId!!,
                                 locationId!!,
                                 gameSpaceId!!,
                                 date,
-                                participantIds.intersect(eligiblePlayers.map { it.id }.toSet()),
+                                savedParticipants,
                                 comment.trim(),
+                                isTeamMatch,
+                                if (isTeamMatch) sanitizedTeams else emptyList(),
                             )
                         },
                     ) { Text("Save Match") }
@@ -668,15 +850,23 @@ private fun MatchEditor(
 @Composable
 private fun MatchResultEditor(
     participants: List<PlayerEntity>,
+    isTeamMatch: Boolean,
+    teams: List<MatchTeamWithPlayers>,
     onDismiss: () -> Unit,
     onSave: (String, Map<Long, Int>) -> Unit,
 ) {
+    val useTeams = isTeamMatch && teams.isNotEmpty()
+    val selectableEntries = if (useTeams) {
+        teams.map { it.team.id to it.team.name }
+    } else {
+        participants.map { it.id to it.nickname.ifBlank { it.name } }
+    }
     var kind by remember { mutableStateOf("WINNER") }
-    var winnerId by remember(participants) { mutableStateOf(participants.firstOrNull()?.id) }
-    var firstId by remember(participants) { mutableStateOf(participants.getOrNull(0)?.id) }
-    var secondId by remember(participants) { mutableStateOf(participants.getOrNull(1)?.id) }
-    var thirdId by remember(participants) { mutableStateOf(participants.getOrNull(2)?.id) }
-    val podiumValid = participants.size >= 3 &&
+    var winnerId by remember(selectableEntries) { mutableStateOf(selectableEntries.firstOrNull()?.first) }
+    var firstId by remember(selectableEntries) { mutableStateOf(selectableEntries.getOrNull(0)?.first) }
+    var secondId by remember(selectableEntries) { mutableStateOf(selectableEntries.getOrNull(1)?.first) }
+    var thirdId by remember(selectableEntries) { mutableStateOf(selectableEntries.getOrNull(2)?.first) }
+    val podiumValid = selectableEntries.size >= 3 &&
         listOf(firstId, secondId, thirdId).all { it != null } &&
         setOf(firstId, secondId, thirdId).size == 3
 
@@ -703,15 +893,15 @@ private fun MatchResultEditor(
                     FilterChip(
                         selected = kind == "PODIUM",
                         onClick = { kind = "PODIUM" },
-                        enabled = participants.size >= 3,
+                        enabled = selectableEntries.size >= 3,
                         label = { Text("Podium") },
                     )
                 }
                 if (kind == "WINNER") {
                     MatchFilterDropdown(
-                        label = "Winner",
+                        label = if (useTeams) "Winning team" else "Winner",
                         selectedId = winnerId,
-                        options = participants.map { it.id to it.nickname.ifBlank { it.name } },
+                        options = selectableEntries,
                         onSelected = { winnerId = it },
                     )
                 } else {
@@ -724,8 +914,7 @@ private fun MatchResultEditor(
                         MatchFilterDropdown(
                             label = label,
                             selectedId = selected,
-                            options = participants.filterNot { it.id in usedIds }
-                                .map { it.id to it.nickname.ifBlank { it.name } },
+                            options = selectableEntries.filterNot { it.first in usedIds },
                             onSelected = onSelect,
                         )
                     }
@@ -738,12 +927,17 @@ private fun MatchResultEditor(
                     TextButton(
                         enabled = if (kind == "WINNER") winnerId != null else podiumValid,
                         onClick = {
-                            val places = if (kind == "WINNER") {
+                            val selectedPlaces = if (kind == "WINNER") {
                                 mapOf(winnerId!! to 1)
                             } else {
                                 mapOf(firstId!! to 1, secondId!! to 2, thirdId!! to 3)
                             }
-                            onSave(kind, places)
+                            val playerPlaces = if (useTeams) {
+                                expandTeamPlacements(teams, selectedPlaces)
+                            } else {
+                                selectedPlaces
+                            }
+                            onSave(kind, playerPlaces)
                         },
                     ) { Text("Save Result & Close") }
                 }

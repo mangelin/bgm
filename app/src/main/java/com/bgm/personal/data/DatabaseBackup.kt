@@ -17,6 +17,8 @@ private val backupTables = listOf(
     "locations",
     "matches",
     "MatchPlayerCrossRef",
+    "match_teams",
+    "MatchTeamPlayerCrossRef",
     "results",
     "result_placements",
     "app_settings",
@@ -25,6 +27,8 @@ private val backupTables = listOf(
 private val deleteOrder = listOf(
     "result_placements",
     "results",
+    "MatchTeamPlayerCrossRef",
+    "match_teams",
     "MatchPlayerCrossRef",
     "matches",
     "PlayerGameSpaceCrossRef",
@@ -47,6 +51,8 @@ private val insertOrder = listOf(
     "locations",
     "matches",
     "MatchPlayerCrossRef",
+    "match_teams",
+    "MatchTeamPlayerCrossRef",
     "results",
     "result_placements",
     "app_settings",
@@ -59,6 +65,7 @@ private val autoIncrementTables = listOf(
     "players",
     "locations",
     "matches",
+    "match_teams",
 )
 
 internal const val BACKUP_FILE_EXTENSION = "bgmbak"
