@@ -119,7 +119,7 @@ abstract class BgmDatabase : RoomDatabase() {
     abstract fun homeDao(): HomeDao
 
     companion object {
-        const val DATABASE_VERSION = 5
+        const val DATABASE_VERSION = 6
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -146,10 +146,19 @@ abstract class BgmDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN singleWinnerPoints INTEGER NOT NULL DEFAULT 3")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN podiumFirstPoints INTEGER NOT NULL DEFAULT 3")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN podiumSecondPoints INTEGER NOT NULL DEFAULT 2")
+                db.execSQL("ALTER TABLE app_settings ADD COLUMN podiumThirdPoints INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
         @Volatile private var instance: BgmDatabase? = null
         fun getInstance(context: Context): BgmDatabase = instance ?: synchronized(this) {
             instance ?: Room.databaseBuilder(context, BgmDatabase::class.java, "bgm.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build().also { instance = it }
         }
     }

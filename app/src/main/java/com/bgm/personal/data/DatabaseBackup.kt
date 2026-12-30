@@ -290,7 +290,7 @@ internal fun restoreEncryptedDatabaseBackup(database: BgmDatabase, encrypted: By
 
         if (preparedRowsByTable.getValue("app_settings").isEmpty() && localSettings != null) {
             sqlite.execSQL(
-                "INSERT INTO `app_settings` (`id`, `language`, `nextGameDrawDays`, `recentMatchesCount`, `theme`, `backupFolderUri`) VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT INTO `app_settings` (`id`, `language`, `nextGameDrawDays`, `recentMatchesCount`, `theme`, `backupFolderUri`, `singleWinnerPoints`, `podiumFirstPoints`, `podiumSecondPoints`, `podiumThirdPoints`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 arrayOf<Any?>(
                     localSettings.id,
                     localSettings.language,
@@ -298,6 +298,10 @@ internal fun restoreEncryptedDatabaseBackup(database: BgmDatabase, encrypted: By
                     localSettings.recentMatchesCount,
                     localSettings.theme,
                     localSettings.backupFolderUri,
+                    localSettings.singleWinnerPoints,
+                    localSettings.podiumFirstPoints,
+                    localSettings.podiumSecondPoints,
+                    localSettings.podiumThirdPoints,
                 ),
             )
         }
@@ -321,7 +325,7 @@ internal fun applyLocalBackupFolderUri(
 
 private fun readLocalAppSettings(sqlite: androidx.sqlite.db.SupportSQLiteDatabase): AppSettingsEntity? {
     sqlite.query(
-        "SELECT `id`, `language`, `nextGameDrawDays`, `recentMatchesCount`, `theme`, `backupFolderUri` FROM `app_settings` WHERE `id` = 1 LIMIT 1",
+        "SELECT `id`, `language`, `nextGameDrawDays`, `recentMatchesCount`, `theme`, `backupFolderUri`, `singleWinnerPoints`, `podiumFirstPoints`, `podiumSecondPoints`, `podiumThirdPoints` FROM `app_settings` WHERE `id` = 1 LIMIT 1",
     ).use { cursor ->
         if (!cursor.moveToFirst()) return null
         return AppSettingsEntity(
@@ -331,6 +335,10 @@ private fun readLocalAppSettings(sqlite: androidx.sqlite.db.SupportSQLiteDatabas
             recentMatchesCount = cursor.getInt(3),
             theme = cursor.getString(4),
             backupFolderUri = if (cursor.isNull(5)) null else cursor.getString(5),
+            singleWinnerPoints = cursor.getInt(6),
+            podiumFirstPoints = cursor.getInt(7),
+            podiumSecondPoints = cursor.getInt(8),
+            podiumThirdPoints = cursor.getInt(9),
         )
     }
 }

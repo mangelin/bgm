@@ -86,11 +86,19 @@ internal fun SettingsScreen(
     val syncSnapshot by syncManager.snapshot.collectAsStateWithLifecycle()
     val savedCount = settings?.recentMatchesCount ?: DEFAULT_RECENT_MATCHES_COUNT
     val savedDrawDays = settings?.nextGameDrawDays ?: DEFAULT_NEXT_GAME_DRAW_DAYS
+    val savedSingleWinnerPoints = settings?.singleWinnerPoints ?: DEFAULT_SINGLE_WINNER_POINTS
+    val savedPodiumFirstPoints = settings?.podiumFirstPoints ?: DEFAULT_PODIUM_FIRST_POINTS
+    val savedPodiumSecondPoints = settings?.podiumSecondPoints ?: DEFAULT_PODIUM_SECOND_POINTS
+    val savedPodiumThirdPoints = settings?.podiumThirdPoints ?: DEFAULT_PODIUM_THIRD_POINTS
     val savedLanguage = settings?.language ?: DEFAULT_APP_LANGUAGE
     val savedTheme = settings?.theme ?: DEFAULT_APP_THEME
     val savedBackupFileUri = settings?.backupFolderUri
     var selectedCount by remember(savedCount) { mutableIntStateOf(savedCount) }
     var selectedDrawDays by remember(savedDrawDays) { mutableIntStateOf(savedDrawDays) }
+    var singleWinnerPointsText by remember(savedSingleWinnerPoints) { mutableStateOf(savedSingleWinnerPoints.toString()) }
+    var podiumFirstPointsText by remember(savedPodiumFirstPoints) { mutableStateOf(savedPodiumFirstPoints.toString()) }
+    var podiumSecondPointsText by remember(savedPodiumSecondPoints) { mutableStateOf(savedPodiumSecondPoints.toString()) }
+    var podiumThirdPointsText by remember(savedPodiumThirdPoints) { mutableStateOf(savedPodiumThirdPoints.toString()) }
     var selectedLanguage by remember(savedLanguage) { mutableStateOf(savedLanguage) }
     var selectedTheme by remember(savedTheme) { mutableStateOf(savedTheme) }
     val context = LocalContext.current
@@ -421,13 +429,80 @@ internal fun SettingsScreen(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+
+        val singleWinnerPoints = singleWinnerPointsText.toIntOrNull()
+        val podiumFirstPoints = podiumFirstPointsText.toIntOrNull()
+        val podiumSecondPoints = podiumSecondPointsText.toIntOrNull()
+        val podiumThirdPoints = podiumThirdPointsText.toIntOrNull()
+        val pointsValid = singleWinnerPoints != null && isValidMatchPoints(singleWinnerPoints) &&
+            podiumFirstPoints != null && isValidMatchPoints(podiumFirstPoints) &&
+            podiumSecondPoints != null && isValidMatchPoints(podiumSecondPoints) &&
+            podiumThirdPoints != null && isValidMatchPoints(podiumThirdPoints)
+        val hasChanges = selectedCount != savedCount ||
+            selectedDrawDays != savedDrawDays ||
+            singleWinnerPoints != savedSingleWinnerPoints ||
+            podiumFirstPoints != savedPodiumFirstPoints ||
+            podiumSecondPoints != savedPodiumSecondPoints ||
+            podiumThirdPoints != savedPodiumThirdPoints
+
+        Text("Match points", style = MaterialTheme.typography.titleLarge)
+        Text(
+            "Configure points awarded for single winner and podium matches.",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedTextField(
+            value = singleWinnerPointsText,
+            onValueChange = { singleWinnerPointsText = it.filter(Char::isDigit).take(2) },
+            label = { Text("Single winner points") },
+            singleLine = true,
+            isError = singleWinnerPoints == null || !isValidMatchPoints(singleWinnerPoints),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(
+                value = podiumFirstPointsText,
+                onValueChange = { podiumFirstPointsText = it.filter(Char::isDigit).take(2) },
+                label = { Text("1st place") },
+                singleLine = true,
+                isError = podiumFirstPoints == null || !isValidMatchPoints(podiumFirstPoints),
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = podiumSecondPointsText,
+                onValueChange = { podiumSecondPointsText = it.filter(Char::isDigit).take(2) },
+                label = { Text("2nd place") },
+                singleLine = true,
+                isError = podiumSecondPoints == null || !isValidMatchPoints(podiumSecondPoints),
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = podiumThirdPointsText,
+                onValueChange = { podiumThirdPointsText = it.filter(Char::isDigit).take(2) },
+                label = { Text("3rd place") },
+                singleLine = true,
+                isError = podiumThirdPoints == null || !isValidMatchPoints(podiumThirdPoints),
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Text(
+            "Choose from $MIN_MATCH_POINTS to $MAX_MATCH_POINTS points.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Button(
-            enabled = selectedCount != savedCount || selectedDrawDays != savedDrawDays,
+            enabled = hasChanges && pointsValid,
             onClick = {
                 updateSettings {
                     it.copy(
                         recentMatchesCount = selectedCount,
                         nextGameDrawDays = selectedDrawDays,
+                        singleWinnerPoints = singleWinnerPoints!!,
+                        podiumFirstPoints = podiumFirstPoints!!,
+                        podiumSecondPoints = podiumSecondPoints!!,
+                        podiumThirdPoints = podiumThirdPoints!!,
                     )
                 }
             },

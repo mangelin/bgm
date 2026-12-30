@@ -51,6 +51,13 @@ fun StatisticsScreen(database: BgmDatabase, modifier: Modifier = Modifier) {
     val boardgames by dao.observeBoardgames().collectAsState(emptyList())
     val gameSpaces by dao.observeGameSpaces().collectAsState(emptyList())
     val outcomes by dao.observeMatchOutcomes().collectAsState(emptyList())
+    val settings by dao.observeAppSettings().collectAsState(null)
+    val pointsConfig = MatchPointsConfig(
+        singleWinnerPoints = settings?.singleWinnerPoints ?: DEFAULT_SINGLE_WINNER_POINTS,
+        podiumFirstPoints = settings?.podiumFirstPoints ?: DEFAULT_PODIUM_FIRST_POINTS,
+        podiumSecondPoints = settings?.podiumSecondPoints ?: DEFAULT_PODIUM_SECOND_POINTS,
+        podiumThirdPoints = settings?.podiumThirdPoints ?: DEFAULT_PODIUM_THIRD_POINTS,
+    )
 
     var selectedGameSpaceId by remember { mutableStateOf<Long?>(null) }
     var selectedGameId by remember { mutableStateOf("all") }
@@ -67,7 +74,7 @@ fun StatisticsScreen(database: BgmDatabase, modifier: Modifier = Modifier) {
         it.match.status == "CLOSED" && it.gameSpace.id == gameSpaceId
     }
     val outcomesByMatch = outcomes.groupBy { it.matchId }
-    val playerPoints = scorePlayers(scopedPlayers.map { it.id }, scopedMatches, outcomesByMatch)
+    val playerPoints = scorePlayers(scopedPlayers.map { it.id }, scopedMatches, outcomesByMatch, pointsConfig)
     val rankedPlayers = scopedPlayers.sortedWith(
         compareByDescending<com.bgm.personal.data.PlayerEntity> { playerPoints[it.id] ?: 0 }
             .thenBy { it.nickname.ifBlank { it.name } },
@@ -79,6 +86,7 @@ fun StatisticsScreen(database: BgmDatabase, modifier: Modifier = Modifier) {
             scopedPlayers.map { it.id },
             scopedMatches.filter { it.boardgame.id.toString() == selectedGameId },
             outcomesByMatch,
+            pointsConfig,
         )
     }
 
@@ -96,7 +104,7 @@ fun StatisticsScreen(database: BgmDatabase, modifier: Modifier = Modifier) {
     val matchCounts = boardgames.map { game ->
         game.name to filteredForCounts.count { it.boardgame.id == game.id }
     }
-    val cumulativeRows = cumulativePointsByDate(scopedMatches, outcomesByMatch)
+    val cumulativeRows = cumulativePointsByDate(scopedMatches, outcomesByMatch, pointsConfig)
 
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
@@ -141,7 +149,7 @@ fun StatisticsScreen(database: BgmDatabase, modifier: Modifier = Modifier) {
 
         Text("Points by player", style = MaterialTheme.typography.titleLarge)
         Text(
-            "Winner: 3 points · Podium: 3 for gold, 2 for silver, 1 for bronze",
+            "Winner: ${pointsConfig.singleWinnerPoints} pts · Podium: ${pointsConfig.podiumFirstPoints} for gold, ${pointsConfig.podiumSecondPoints} for silver, ${pointsConfig.podiumThirdPoints} for bronze",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall,
         )
@@ -433,12 +441,13 @@ private fun scorePlayers(
     playerIds: List<Long>,
     matches: List<MatchWithDetails>,
     outcomesByMatch: Map<Long, List<MatchOutcomeSummary>>,
+    pointsConfig: MatchPointsConfig,
 ): Map<Long, Int> {
     val scores = playerIds.associateWith { 0 }.toMutableMap()
     matches.forEach { match ->
         outcomesByMatch[match.match.id].orEmpty().forEach { outcome ->
             scores[outcome.playerId] = (scores[outcome.playerId] ?: 0) +
-                pointsForPlacement(outcome.kind, outcome.place)
+                pointsForPlacement(outcome.kind, outcome.place, pointsConfig)
         }
     }
     return scores
@@ -447,6 +456,7 @@ private fun scorePlayers(
 private fun cumulativePointsByDate(
     matches: List<MatchWithDetails>,
     outcomesByMatch: Map<Long, List<MatchOutcomeSummary>>,
+    pointsConfig: MatchPointsConfig,
 ): List<Pair<String, Map<Long, Int>>> {
     val cumulative = mutableMapOf<Long, Int>()
     return matches.groupBy { it.match.date }.toSortedMap().mapNotNull { (date, dateMatches) ->
@@ -454,7 +464,7 @@ private fun cumulativePointsByDate(
         if (results.isEmpty()) return@mapNotNull null
         results.forEach { outcome ->
             cumulative[outcome.playerId] = (cumulative[outcome.playerId] ?: 0) +
-                pointsForPlacement(outcome.kind, outcome.place)
+                pointsForPlacement(outcome.kind, outcome.place, pointsConfig)
         }
         date to cumulative.toMap()
     }

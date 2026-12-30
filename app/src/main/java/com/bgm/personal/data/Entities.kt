@@ -107,4 +107,8 @@ data class AppSettingsEntity(
     val recentMatchesCount: Int = 5,
     val theme: String = "light",
     val backupFolderUri: String? = null,
+    @ColumnInfo(defaultValue = "3") val singleWinnerPoints: Int = 3,
+    @ColumnInfo(defaultValue = "3") val podiumFirstPoints: Int = 3,
+    @ColumnInfo(defaultValue = "2") val podiumSecondPoints: Int = 2,
+    @ColumnInfo(defaultValue = "1") val podiumThirdPoints: Int = 1,
 )
