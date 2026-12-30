@@ -498,11 +498,29 @@ private fun MatchCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("MATCH STATUS", style = MaterialTheme.typography.labelLarge, color = contentColor)
-                    Text(
-                        match.match.status.replace('_', ' '),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = contentColor,
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (match.match.isTeamMatch && teams.isNotEmpty()) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                shape = MaterialTheme.shapes.small,
+                            ) {
+                                Text(
+                                    "TEAMS",
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
+                        }
+                        Text(
+                            match.match.status.replace('_', ' '),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = contentColor,
+                        )
+                    }
                 }
             }
             Row(
@@ -529,14 +547,10 @@ private fun MatchCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (match.match.isTeamMatch && teams.isNotEmpty()) {
-                        val teamSummary = teams.joinToString(" · ") { twp ->
-                            val members = twp.players.joinToString { p -> p.nickname.ifBlank { p.name } }
-                            "${twp.team.name}: $members"
-                        }
                         Text(
-                            "Teams: $teamSummary",
+                            teams.joinToString(" vs ") { it.team.name },
                             style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 3,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     } else {

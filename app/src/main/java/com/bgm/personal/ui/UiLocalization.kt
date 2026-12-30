@@ -125,6 +125,7 @@ private val androidItalianTranslations = mapOf(
     "Match mode" to "Modalità partita",
     "Single player" to "Giocatore singolo",
     "Teams" to "Squadre",
+    "TEAMS" to "SQUADRE",
     "Add team" to "Aggiungi squadra",
     "Remove" to "Rimuovi",
     "Winning team" to "Squadra vincitrice",
