@@ -22,12 +22,20 @@ import org.json.JSONObject
 internal const val DEFAULT_APP_LANGUAGE = "en"
 internal const val ITALIAN_LANGUAGE = "it"
 internal const val ENGLISH_LANGUAGE = "en"
+internal const val GERMAN_LANGUAGE = "de"
+internal const val FRENCH_LANGUAGE = "fr"
 
+internal val LocalUiLanguage = staticCompositionLocalOf { DEFAULT_APP_LANGUAGE }
 internal val LocalUiTranslations = staticCompositionLocalOf<Map<String, String>> { emptyMap() }
 
 internal fun loadUiTranslations(context: Context, language: String): Map<String, String> {
-    if (language != ITALIAN_LANGUAGE) return emptyMap()
-    val translations = context.assets.open("locales/it.json").bufferedReader().use { reader ->
+    val assetPath = when (language) {
+        ITALIAN_LANGUAGE -> "locales/it.json"
+        GERMAN_LANGUAGE -> "locales/de.json"
+        FRENCH_LANGUAGE -> "locales/fr.json"
+        else -> return emptyMap()
+    }
+    val translations = context.assets.open(assetPath).bufferedReader().use { reader ->
         val json = JSONObject(reader.readText())
         buildMap {
             val keys = json.keys()
@@ -37,7 +45,11 @@ internal fun loadUiTranslations(context: Context, language: String): Map<String,
             }
         }
     }
-    return translations + androidItalianTranslations
+    return if (language == ITALIAN_LANGUAGE) {
+        translations + androidItalianTranslations
+    } else {
+        translations
+    }
 }
 
 private val androidItalianTranslations = mapOf(
@@ -197,10 +209,22 @@ private val androidItalianTranslations = mapOf(
     "Keep backup file" to "Mantieni file di backup",
 )
 
-internal fun translateUiText(text: String, translations: Map<String, String>): String {
+internal fun translateUiText(
+    text: String,
+    translations: Map<String, String>,
+    language: String = ITALIAN_LANGUAGE,
+): String {
     if (translations.isEmpty()) return text
     translations[text]?.let { return it }
 
+    return when (language) {
+        GERMAN_LANGUAGE -> translateDynamicGerman(text)
+        FRENCH_LANGUAGE -> translateDynamicFrench(text)
+        else -> translateDynamicItalian(text)
+    }
+}
+
+private fun translateDynamicItalian(text: String): String {
     Regex("""^\+(\d+) more$""").matchEntire(text)?.let {
         return "+${it.groupValues[1]} altri"
     }
@@ -213,7 +237,6 @@ internal fun translateUiText(text: String, translations: Map<String, String>): S
     Regex("""^File modified: (.+)$""").matchEntire(text)?.let {
         return "File modificato: ${it.groupValues[1]}"
     }
-
     Regex("""^(\d+) matches$""").matchEntire(text)?.let { return "${it.groupValues[1]} partite" }
     Regex("""^(\d+) days$""").matchEntire(text)?.let { return "${it.groupValues[1]} giorni" }
     Regex("""^(\d+) pts$""").matchEntire(text)?.let { return "${it.groupValues[1]} punti" }
@@ -236,7 +259,6 @@ internal fun translateUiText(text: String, translations: Map<String, String>): S
     Regex("""^Games played in the last (\d+) days are skipped\.$""").matchEntire(text)?.let {
         return "I giochi giocati negli ultimi ${it.groupValues[1]} giorni vengono esclusi."
     }
-
     Regex("""^(.*) · Born (.*)$""").matchEntire(text)?.let {
         return "${it.groupValues[1]} · Nato il ${it.groupValues[2]}"
     }
@@ -252,10 +274,111 @@ internal fun translateUiText(text: String, translations: Map<String, String>): S
     return text
 }
 
+private fun translateDynamicGerman(text: String): String {
+    Regex("""^\+(\d+) more$""").matchEntire(text)?.let {
+        return "+${it.groupValues[1]} weitere"
+    }
+    Regex("""^Version (.+)$""").matchEntire(text)?.let {
+        return "Version ${it.groupValues[1]}"
+    }
+    Regex("""^Last sync: (.+)$""").matchEntire(text)?.let {
+        return "Letzte Synchronisierung: ${it.groupValues[1]}"
+    }
+    Regex("""^File modified: (.+)$""").matchEntire(text)?.let {
+        return "Datei geändert: ${it.groupValues[1]}"
+    }
+    Regex("""^(\d+) matches$""").matchEntire(text)?.let { return "${it.groupValues[1]} Partien" }
+    Regex("""^(\d+) days$""").matchEntire(text)?.let { return "${it.groupValues[1]} Tage" }
+    Regex("""^(\d+) pts$""").matchEntire(text)?.let { return "${it.groupValues[1]} Pkt." }
+    Regex("""^Choose from (\d+) to (\d+) matches\.$""").matchEntire(text)?.let {
+        return "Wähle zwischen ${it.groupValues[1]} und ${it.groupValues[2]} Partien."
+    }
+    Regex("""^Choose from (\d+) to (\d+) days\.$""").matchEntire(text)?.let {
+        return "Wähle zwischen ${it.groupValues[1]} und ${it.groupValues[2]} Tagen."
+    }
+    Regex("""^Choose from (\d+) to (\d+) points\.$""").matchEntire(text)?.let {
+        return "Wähle zwischen ${it.groupValues[1]} und ${it.groupValues[2]} Punkten."
+    }
+    Regex("""^Winner: (\d+) pts · Podium: (\d+) for gold, (\d+) for silver, (\d+) for bronze$""")
+        .matchEntire(text)?.let {
+            return "Gewinner: ${it.groupValues[1]} Pkt. · Podium: ${it.groupValues[2]} für Gold, ${it.groupValues[3]} für Silber, ${it.groupValues[4]} für Bronze"
+        }
+    Regex("""^Page (\d+) of (\d+)$""").matchEntire(text)?.let {
+        return "Seite ${it.groupValues[1]} von ${it.groupValues[2]}"
+    }
+    Regex("""^Games played in the last (\d+) days are skipped\.$""").matchEntire(text)?.let {
+        return "Spiele aus den letzten ${it.groupValues[1]} Tagen werden übersprungen."
+    }
+    Regex("""^(.*) · Born (.*)$""").matchEntire(text)?.let {
+        return "${it.groupValues[1]} · Geb. ${it.groupValues[2]}"
+    }
+    Regex("""^(.*) players · (.*)$""").matchEntire(text)?.let {
+        return "${it.groupValues[1]} Spieler · ${it.groupValues[2]}"
+    }
+    Regex("""^Minimum age: (.*)$""").matchEntire(text)?.let {
+        return "Mindestalter: ${it.groupValues[1]}"
+    }
+    Regex("""^Players: (.*)$""").matchEntire(text)?.let {
+        return "Spieler: ${it.groupValues[1]}"
+    }
+    return text
+}
+
+private fun translateDynamicFrench(text: String): String {
+    Regex("""^\+(\d+) more$""").matchEntire(text)?.let {
+        return "+${it.groupValues[1]} autres"
+    }
+    Regex("""^Version (.+)$""").matchEntire(text)?.let {
+        return "Version ${it.groupValues[1]}"
+    }
+    Regex("""^Last sync: (.+)$""").matchEntire(text)?.let {
+        return "Dernière synchronisation : ${it.groupValues[1]}"
+    }
+    Regex("""^File modified: (.+)$""").matchEntire(text)?.let {
+        return "Fichier modifié : ${it.groupValues[1]}"
+    }
+    Regex("""^(\d+) matches$""").matchEntire(text)?.let { return "${it.groupValues[1]} parties" }
+    Regex("""^(\d+) days$""").matchEntire(text)?.let { return "${it.groupValues[1]} jours" }
+    Regex("""^(\d+) pts$""").matchEntire(text)?.let { return "${it.groupValues[1]} pts" }
+    Regex("""^Choose from (\d+) to (\d+) matches\.$""").matchEntire(text)?.let {
+        return "Choisissez entre ${it.groupValues[1]} et ${it.groupValues[2]} parties."
+    }
+    Regex("""^Choose from (\d+) to (\d+) days\.$""").matchEntire(text)?.let {
+        return "Choisissez entre ${it.groupValues[1]} et ${it.groupValues[2]} jours."
+    }
+    Regex("""^Choose from (\d+) to (\d+) points\.$""").matchEntire(text)?.let {
+        return "Choisissez entre ${it.groupValues[1]} et ${it.groupValues[2]} points."
+    }
+    Regex("""^Winner: (\d+) pts · Podium: (\d+) for gold, (\d+) for silver, (\d+) for bronze$""")
+        .matchEntire(text)?.let {
+            return "Vainqueur : ${it.groupValues[1]} pts · Podium : ${it.groupValues[2]} pour l’or, ${it.groupValues[3]} pour l’argent, ${it.groupValues[4]} pour le bronze"
+        }
+    Regex("""^Page (\d+) of (\d+)$""").matchEntire(text)?.let {
+        return "Page ${it.groupValues[1]} sur ${it.groupValues[2]}"
+    }
+    Regex("""^Games played in the last (\d+) days are skipped\.$""").matchEntire(text)?.let {
+        return "Les jeux joués au cours des ${it.groupValues[1]} derniers jours sont exclus."
+    }
+    Regex("""^(.*) · Born (.*)$""").matchEntire(text)?.let {
+        return "${it.groupValues[1]} · Né(e) le ${it.groupValues[2]}"
+    }
+    Regex("""^(.*) players · (.*)$""").matchEntire(text)?.let {
+        return "${it.groupValues[1]} joueurs · ${it.groupValues[2]}"
+    }
+    Regex("""^Minimum age: (.*)$""").matchEntire(text)?.let {
+        return "Âge minimum : ${it.groupValues[1]}"
+    }
+    Regex("""^Players: (.*)$""").matchEntire(text)?.let {
+        return "Joueurs : ${it.groupValues[1]}"
+    }
+    return text
+}
+
 @Composable
 internal fun localizedUiText(text: String): String {
     val translations = LocalUiTranslations.current
-    return remember(text, translations) { translateUiText(text, translations) }
+    val language = LocalUiLanguage.current
+    return remember(text, translations, language) { translateUiText(text, translations, language) }
 }
 
 @Composable
